@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Inventaris Kendaraan Roda 2</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --primary: var(--tg-theme-button-color, #0f766e);
+      --primary-text: var(--tg-theme-button-text-color, #ffffff);
+      --bg: var(--tg-theme-secondary-bg-color, #f1f5f9);
+      --card: var(--tg-theme-bg-color, #ffffff);
+      --text: var(--tg-theme-text-color, #1e293b);
+      --muted: var(--tg-theme-hint-color, #64748b);
+      --border: #cbd5e1;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); margin: 0; padding: 12px; }
+    .container { max-width: 960px; margin: 0 auto; }
+    .header { background: var(--primary); color: var(--primary-text); padding: 16px 20px; border-radius: 12px 12px 0 0; }
+    .header h1 { margin: 0; font-size: 1.25rem; }
+    .header p { margin: 4px 0 0; font-size: 0.85rem; opacity: 0.9; }
+    .card { background: var(--card); padding: 18px; border-radius: 0 0 12px 12px; box-shadow: 0 2px 6px rgb(0 0 0 / 0.08); margin-bottom: 18px; }
+    .card-standalone { border-radius: 12px; }
+    h2 { font-size: 1rem; color: var(--primary); border-bottom: 1px solid var(--border); padding-bottom: 6px; margin-top: 20px; margin-bottom: 14px; }
+    h2:first-child { margin-top: 0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+    .form-group { display: flex; flex-direction: column; position: relative; }
+    .ac-list {
+      position: fixed;
+      left: 0;
+      top: 0;
+      z-index: 2147483647;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      max-height: 200px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+      display: none;
+    }
+    .ac-list.open { display: block; }
+    .ac-item {
+      padding: 12px;
+      font-size: 0.95rem;
+      border-bottom: 1px solid #e2e8f0;
+      cursor: pointer;
+      white-space: normal;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    .ac-item:last-child { border-bottom: none; }
+    .ac-item:hover, .ac-item.active { background: #e2e8f0; }
+    .ac-empty { padding: 10px 12px; font-size: 0.82rem; color: var(--muted); }
+    label { font-size: 0.82rem; font-weight: 600; margin-bottom: 5px; }
+    label span.req { color: var(--danger); }
+    input, select {
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      background: var(--card);
+      color: var(--text);
+    }
+    input:focus, select:focus { outline: none; border-color: var(--primary); }
+    .btn {
+      background: var(--primary);
+      color: var(--primary-text);
+      border: none;
+      padding: 13px 20px;
+      font-size: 1rem;
+      font-weight: 600;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-top: 20px;
+      width: 100%;
+    }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .status-bar { padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-size: 0.85rem; display: none; }
+    .status-loading { display: block; background: #e0f2fe; color: #0369a1; }
+    .status-success { display: block; background: #dcfce7; color: #15803d; }
+    .status-error { display: block; background: #fee2e2; color: #b91c1c; }
+    .table-wrap { overflow-x: auto; margin-top: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th, td { border: 1px solid var(--border); padding: 8px; text-align: left; white-space: nowrap; }
+    th { background: var(--bg); font-weight: 600; }
+    .summary-controls { display: flex; gap: 10px; align-items: end; margin: 8px 0 10px; flex-wrap: wrap; }
+    .summary-controls .form-group { margin-bottom: 0; min-width: 220px; flex: 1; }
+    .summary-table th, .summary-table td { text-align: center; vertical-align: middle; }
+    .summary-table thead th[rowspan="2"]:first-child,
+    .summary-table tbody td:first-child { text-align: center; position: sticky; left: 0; background: #fff; z-index: 1; }
+    .summary-table thead th[rowspan="2"]:first-child { background: var(--bg); z-index: 2; }
+    .summary-table .group-head { background: #e2e8f0; font-weight: 700; }
+    .summary-table .total-col, .summary-table .grand-total { font-weight: 700; background: #f8fafc; }
+    .footer { text-align: center; color: var(--muted); font-size: 0.78rem; padding: 12px 8px 20px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <h1>Inventaris Kendaraan Roda 2</h1>
+    <p id="userGreeting">Pendataan Aset Kendaraan Roda 2</p>
+  </div>
+
+  <div class="card">
+    <div id="statusBar" class="status-bar status-loading">Memuat data dari Cloud...</div>
+
+    <form id="r2Form">
+      <!-- 1. Identitas Aset & Lokasi -->
+      <h2>1. Identitas Aset & Lokasi</h2>
+      <div class="grid">
+        <div class="form-group">
+          <label for="area">Area <span class="req">*</span></label>
+          <select id="area" required>
+            <option value="">-- Pilih Area --</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="outlet">Outlet / Unit Kerja <span class="req">*</span></label>
+          <select id="outlet" required>
+            <option value="">-- Pilih Area Terlebih Dahulu --</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="no_aset">No. Aset <span class="req">*</span></label>
+          <input type="text" id="no_aset" placeholder="" required autocomplete="off" maxlength="20" style="text-transform: uppercase;" />
+          <small style="color:#64748b; font-size:0.75rem;">Lihat data aset karakter diawali ASSET</small>
+        </div>
+
+        <div class="form-group">
+          <label for="no_pol">No. Polisi <span class="req">*</span></label>
+          <input type="text" id="no_pol" placeholder="" required autocomplete="off" maxlength="13" style="text-transform: uppercase;" />
+        </div>
+
+        <div class="form-group">
+          <label for="merk_tipe">Merek / Tipe <span class="req">*</span></label>
+          <input type="text" id="merk_tipe" placeholder="Contoh: Honda Revo Fit" required autocomplete="off" />
+        </div>
+
+ <div class="form-group">
+  <label for="tahun">Tahun <span class="req">*</span></label>
+  <input type="text" id="tahun" name="tahun" maxlength="4" inputmode="numeric" pattern="\d{4}" oninput="this.value = this.value.replace(/[^0-9]/g, '')" required 
+  />
+</div>
+
+        <div class="form-group">
+          <label for="no_rangka">No. Rangka <span class="req">*</span></label>
+          <input type="text" id="no_rangka" placeholder="" required style="text-transform: uppercase;" />
+        </div>
+
+        <div class="form-group">
+          <label for="no_mesin">No. Mesin <span class="req">*</span></label>
+          <input type="text" id="no_mesin" placeholder="" required style="text-transform: uppercase;" />
+        </div>
+
+        <div class="form-group">
+          <label for="lokasi_aktual">Lokasi Aktual <span class="req">*</span></label>
+          <input type="text" id="lokasi_aktual" placeholder="Pilih/ketik lokasi (outlet)" required autocomplete="off" />
+        </div>
+
+        <div class="form-group">
+          <label for="pic_user">PIC / Pengguna <span class="req">*</span></label>
+          <input type="text" id="pic_user" placeholder="Nama lengkap pengguna" required />
+        </div>
+
+        <div class="form-group">
+          <label for="jab_user">Jabatan Pengguna <span class="req">*</span></label>
+          <input type="text" id="jab_user" placeholder="Jabatan PIC/Pengguna" required />
+        </div>
+      </div>
+
+      <!-- 2. Kepemilikan, Utilisasi & Kondisi -->
+      <h2>2. Kepemilikan, Utilisasi & Kondisi</h2>
+      <div class="grid">
+        <div class="form-group">
+          <label for="status_kepemilikan">Status Kepemilikan <span class="req">*</span></label>
+          <select id="status_kepemilikan" required>
+            <option value="">-- Pilih Status Kepemilikan --</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="status_penggunaan">Status Penggunaan <span class="req">*</span></label>
+          <select id="status_penggunaan" required>
+            <option value="">-- Pilih Status Penggunaan --</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="kondisi_fisik">Kondisi Fisik & Fungsi <span class="req">*</span></label>
+          <select id="kondisi_fisik" required>
+            <option value="">-- Pilih Kondisi Fisik --</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="frekuensi_utilisasi">Frekuensi/Utilisasi (hari/bulan) <span class="req">*</span></label>
+          <input type="number" id="frekuensi_utilisasi" min="0" max="31" step="1" placeholder="" required />
+          <small style="color:#64748b; font-size:0.75rem;">Harian, rata-rata penggunaan jumlah hari/bulan.</small>
+        </div>
+      </div>
+
+      <!-- 3. Legalitas & Kesesuaian Data -->
+      <h2>3. Legalitas & Kesesuaian Data</h2>
+      <div class="grid">
+        <div class="form-group">
+          <label for="status_stnk">Status STNK <span class="req">*</span></label>
+          <select id="status_stnk" required>
+            <option value="">-- Pilih Status STNK --</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="tgl_jt_pajak">Tanggal Jatuh Tempo Pajak <span class="req">*</span></label>
+          <input type="date" id="tgl_jt_pajak" required />
+        </div>
+
+        <div class="form-group">
+          <label for="status_bpkb">Status / Posisi BPKB <span class="req">*</span></label>
+          <select id="status_bpkb" required>
+            <option value="">-- Pilih Posisi BPKB --</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="kesesuaian_data_fisik">Kesesuaian Data-Fisik <span class="req">*</span></label>
+          <select id="kesesuaian_data_fisik" required>
+            <option value="">-- Pilih Kesesuaian --</option>
+          </select>
+        </div>
+      </div>
+
+      <button type="submit" id="submitBtn" class="btn">Simpan</button>
+    </form>
+  </div>
+
+  <!-- Rekap Terinput -->
+  <div class="card card-standalone">
+    <h2>Rekapitulasi data</h2>
+    <div class="summary-controls">
+      <div class="form-group">
+        <label for="rekapFilterArea">Filter Area</label>
+        <select id="rekapFilterArea">
+          <option value="">Semua Area</option>
+        </select>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="summary-table">
+        <thead id="rekapSummaryHead">
+          <tr>
+            <th>Area</th>
+            <th>Cub</th>
+            <th>Sport</th>
+            <th>Trail</th>
+            <th>Total</th>
+          </tr>
+        </thead>
+        <tbody id="rekapSummaryBody">
+          <tr><td colspan="5" style="text-align:center;">Memuat data dari Cloud...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer class="footer">© 2026 [ Abi Maryam ]. Penggunaan terbatas untuk keperluan operasional internal.</footer>
+</div>
+
+<script src="vendor/supabase.min.js"></script>
+<script>
+  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxZbh_c7a9p0VzPAz26OIZxb8vOSJ1Ba2OYp_ia8lL_vSb_jeNsze8WcDoTDJAOiVfhRQ/exec';
+  const SUPABASE_URL = 'https://pxajgyhdjfsajpvpeuxv.supabase.co';
+  const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_0oOoT9SHdP7iOAVWQdT4NQ_g_euHdE2';
+  const DEFAULT_BACKEND = 'supabase';
+  const BACKEND = ((new URLSearchParams(window.location.search).get('backend') || DEFAULT_BACKEND).toLowerCase() === 'gas')
+    ? 'gas'
+    : 'supabase';
+  const PARAMETER_LIST_DEFAULTS = [
+    'lokasi_aktual', 'pic_user', 'jab_user', 'status_kepemilikan', 'status_penggunaan',
+    'kondisi_fisik', 'status_stnk', 'status_bpkb', 'kesesuaian data-fisik', 'merk_tipe',
+    'cub', 'sport', 'trail', 'frekuensi'
+  ];
+
+  let supabaseClient = null;
+
+  function getSupabaseClient() {
+    if (!supabaseClient) {
+      if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+        throw new Error('Pustaka Supabase gagal dimuat.');
+      }
+      supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+      });
+    }
+    return supabaseClient;
+  }
+
+  async function fetchAllSupabaseRows(table, columns, applyOrder, pageSize = 1000) {
+    const client = getSupabaseClient();
+    const rows = [];
+    for (let from = 0; ; from += pageSize) {
+      let query = client.from(table).select(columns).range(from, from + pageSize - 1);
+      if (applyOrder) query = applyOrder(query);
+      const { data, error } = await query;
+      if (error) throw error;
+      const page = Array.isArray(data) ? data : [];
+      rows.push(...page);
+      if (page.length < pageSize) break;
+    }
+    return rows;
+  }
+
+  function mapR2MasterRow(row) {
+    return {
+      no_pol: normalizeNoPol(row.no_pol || ''),
+      merk_tipe: row.merk_tipe || '',
+      tahun: row.tahun == null ? '' : String(row.tahun),
+      no_rangka: row.no_rangka || '',
+      no_mesin: row.no_mesin || ''
+    };
+  }
+
+  function mapAssetRow(row) {
+    const outletRow = Array.isArray(row.outlets) ? row.outlets[0] : row.outlets;
+    return {
+      no_aset: row.no_aset || '',
+      outlet: outletRow?.outlet || '',
+      area: outletRow?.area || '',
+      'nama aset': row.nama_aset || ''
+    };
+  }
+
+  function mapR2Record(row) {
+    return {
+      no: row.legacy_no ?? row.id ?? '',
+      tanggal_update: row.tanggal_update || '',
+      area: row.area || '',
+      outlet: row.outlet || '',
+      no_aset: row.no_aset || '',
+      no_pol: row.no_pol || '',
+      merk_tipe: row.merk_tipe || '',
+      tahun: row.tahun == null ? '' : String(row.tahun),
+      no_rangka: row.no_rangka || '',
+      no_mesin: row.no_mesin || '',
+      lokasi_aktual: row.lokasi_aktual || '',
+      pic_user: row.pic_user || '',
+      jab_user: row.jab_user || '',
+      status_kepemilikan: row.status_kepemilikan || '',
+      status_penggunaan: row.status_penggunaan || '',
+      kondisi_fisik: row.kondisi_fisik || '',
+      frekuensi_utilisasi: row.frekuensi_utilisasi == null ? '' : String(row.frekuensi_utilisasi),
+      status_stnk: row.status_stnk || '',
+      tgl_jt_pajak: row.tgl_jt_pajak || '',
+      status_bpkb: row.status_bpkb || '',
+      kesesuaian_data_fisik: row.kesesuaian_data_fisik || ''
+    };
+  }
+
+  async function fetchInitialDataSupabase() {
+    const [outletRows, r2Rows, assetRows, paramRows, recordRows] = await Promise.all([
+      fetchAllSupabaseRows('outlets', 'area,outlet', (q) => q.order('area', { ascending: true }).order('outlet', { ascending: true })),
+      fetchAllSupabaseRows('r2_master', 'no_pol,merk_tipe,tahun,no_rangka,no_mesin', (q) => q.order('no_pol', { ascending: true })),
+      fetchAllSupabaseRows('assets_r2', 'no_aset,nama_aset,outlets(outlet,area)', (q) => q.order('no_aset', { ascending: true })),
+      fetchAllSupabaseRows('parameter_options', 'list_key,value,sort_order', (q) => q.order('list_key', { ascending: true }).order('sort_order', { ascending: true })),
+      fetchAllSupabaseRows(
+        'r2_records',
+        'id,legacy_no,tanggal_update,area,outlet,no_aset,no_pol,merk_tipe,tahun,no_rangka,no_mesin,lokasi_aktual,pic_user,jab_user,status_kepemilikan,status_penggunaan,kondisi_fisik,status_stnk,tgl_jt_pajak,status_bpkb,kesesuaian_data_fisik,frekuensi_utilisasi',
+        (q) => q.order('id', { ascending: true })
+      )
+    ]);
+
+    const parameter = {};
+    PARAMETER_LIST_DEFAULTS.forEach((key) => { parameter[key] = []; });
+    paramRows.forEach((row) => {
+      if (!row || !row.list_key || !row.value) return;
+      if (!Array.isArray(parameter[row.list_key])) parameter[row.list_key] = [];
+      parameter[row.list_key].push(row.value);
+    });
+
+    return {
+      status: 'ok',
+      data: recordRows.map(mapR2Record),
+      lookups: {
+        r2: r2Rows.map(mapR2MasterRow),
+        asetr2: assetRows.map(mapAssetRow),
+        outlet: outletRows.map((row) => ({ area: row.area || '', outlet: row.outlet || '' })),
+        parameter
+      }
+    };
+  }
+
+  function extractDuplicateField(error) {
+    const text = `${error?.message || ''} ${error?.details || ''}`;
+    if (text.includes('no_pol')) return 'no_pol';
+    if (text.includes('no_mesin')) return 'no_mesin';
+    if (text.includes('no_rangka')) return 'no_rangka';
+    return '';
+  }
+
+  async function buildDuplicateResultSupabase(payload, error) {
+    const field = extractDuplicateField(error);
+    let duplicate = null;
+    if (field) {
+      try {
+        const client = getSupabaseClient();
+        const { data } = await client
+          .from('r2_records')
+          .select('no_pol,no_mesin,no_rangka,outlet,area')
+          .eq(field, payload[field])
+          .limit(1);
+        duplicate = Array.isArray(data) && data[0] ? data[0] : null;
+      } catch (_) {}
+    }
+    const outletPemakai = duplicate?.outlet || duplicate?.area || payload.outlet || payload.area || '-';
+    return {
+      status: 'duplicate',
+      message: 'Data sudah digunakan oleh outlet ' + outletPemakai +
+        '. (No. Polisi/No. Mesin/No. Rangka) ' +
+        'No. Polisi: ' + (duplicate?.no_pol || payload.no_pol || '-') +
+        ', No. Mesin: ' + (duplicate?.no_mesin || payload.no_mesin || '-') +
+        ', No. Rangka: ' + (duplicate?.no_rangka || payload.no_rangka || '-') + '.'
+    };
+  }
+
+  function humanizeSupabaseError(error) {
+    const code = error?.code || '';
+    const rawMessage = (error?.message || '').toString();
+    const constraintMatch = rawMessage.match(/(?:check|unique|not-null|foreign key) constraint "([^"]+)"/i)
+      || rawMessage.match(/"([a-z0-9_]+)"/i);
+    const constraint = constraintMatch ? constraintMatch[1] : '';
+    if (code === '23505') return 'Data duplikat: No. Polisi, No. Mesin, atau No. Rangka sudah terdaftar.';
+    if (code === '42501' || code === 'PGRST301') return 'Anda tidak memiliki akses untuk menyimpan data.';
+    if (constraint.includes('tahun')) return 'Tahun harus diisi 4 digit angka yang valid.';
+    if (constraint.includes('frekuensi_utilisasi')) return 'Frekuensi/Utilisasi harus berupa angka 0 sampai 31.';
+    if (constraint.includes('tgl_jt_pajak') || code === '22007' || code === '22008' || /invalid input syntax for type date/i.test(rawMessage)) {
+      return 'Tanggal Jatuh Tempo Pajak wajib diisi dengan format tanggal yang valid.';
+    }
+    if (constraint.includes('no_aset')) return 'Format No. Aset harus 20 karakter diawali ASSET (contoh: ASSET150311111607057) atau cukup 15 digit angka.';
+    if (constraint.includes('no_pol')) return 'Format No. Polisi tidak valid. Contoh: BL-1234-AB atau BL-1234-ABC.';
+    if (code === '23514' || code === '23503' || code === '23502') return rawMessage || 'Data tidak valid.';
+    if (!code && /fetch|network/i.test(rawMessage)) return 'Gagal terhubung ke server. Periksa koneksi internet Anda.';
+    return rawMessage || 'Terjadi kesalahan saat menyimpan data.';
+  }
+
+  async function saveRecordSupabase(payload) {
+    try {
+      const client = getSupabaseClient();
+      const insertPayload = {
+        ...payload,
+        tahun: Number(payload.tahun),
+        frekuensi_utilisasi: Number(payload.frekuensi_utilisasi)
+      };
+      const { data, error } = await client
+        .from('r2_records')
+        .insert(insertPayload)
+        .select('id')
+        .single();
+      if (!error) return { status: 'saved', no: data?.id ?? '-' };
+      if (error.code === '23505') return await buildDuplicateResultSupabase(payload, error);
+      return { status: 'error', message: humanizeSupabaseError(error) };
+    } catch (err) {
+      console.error(err);
+      const detail = (err?.message || '').toString();
+      const message = /fetch|network/i.test(detail)
+        ? 'Gagal terhubung ke server. Periksa koneksi internet Anda.'
+        : (detail || 'Terjadi kesalahan saat menyimpan data.');
+      return { status: 'error', message };
+    }
+  }
+
+  async function saveRecord(payload) {
+    if (BACKEND === 'supabase') return saveRecordSupabase(payload);
+    const res = await fetch(SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    return await res.json();
+  }
+
+  // Inisialisasi Telegram WebApp
+  const tg = window.Telegram?.WebApp;
+  if (tg) {
+    tg.ready();
+    tg.expand();
+    const user = tg.initDataUnsafe?.user;
+    if (user?.first_name) {
+      document.getElementById('userGreeting').textContent = `Petugas: ${user.first_name} ${user.last_name || ''}`.trim();
+    }
+  }
+
+  let lookupR2 = [];
+  let lookupAsetr2 = [];
+  let lookupOutlet = [];
+  let savedRecords = [];
+  let lookupParams = {};
+
+  const statusBar = document.getElementById('statusBar');
+  const form = document.getElementById('r2Form');
+  const submitBtn = document.getElementById('submitBtn');
+
+  function showStatus(msg, type) {
+    statusBar.textContent = msg;
+    statusBar.className = 'status-bar status-' + type;
+    statusBar.style.display = '';
+  }
+
+  function populateSelect(selectId, items, placeholder = '-- Pilih --') {
+    const el = document.getElementById(selectId);
+    el.innerHTML = `<option value="">${placeholder}</option>`;
+    (items || []).forEach(val => {
+      const opt = document.createElement('option');
+      opt.value = val;
+      opt.textContent = val;
+      el.appendChild(opt);
+    });
+  }
+
+  const AUTOCOMPLETE_OPTIONS = {
+    no_pol: [],
+    merk_tipe: [],
+    lokasi_aktual: [],
+    no_aset: []
+  };
+  const AUTOCOMPLETE_TARGETS = {
+    list_nopol: 'no_pol',
+    list_merk_tipe: 'merk_tipe',
+    list_lokasi_aktual: 'lokasi_aktual',
+    list_no_aset: 'no_aset'
+  };
+  const acStates = {};
+
+  function normalizeAcText(value) {
+    return (value || '').toString().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  }
+
+  function populateDatalist(datalistId, items) {
+    const inputId = AUTOCOMPLETE_TARGETS[datalistId];
+    if (!inputId) return;
+    const unique = [...new Set((items || []).filter(Boolean).map(v => v.toString().trim()).filter(Boolean))];
+    AUTOCOMPLETE_OPTIONS[inputId] = unique;
+    const state = acStates[inputId];
+    if (state && state.list.classList.contains('open')) renderAcList(state);
+  }
+
+  function hideAcList(state) {
+    state.list.classList.remove('open');
+    state.list.innerHTML = '';
+    state.items = [];
+    state.active = -1;
+    state.justSelected = false;
+  }
+
+  function getFilteredAcItems(state) {
+    const all = AUTOCOMPLETE_OPTIONS[state.input.id] || [];
+    const query = normalizeAcText(state.input.value);
+    if (!query) return all.slice(0, 50);
+    const starts = [];
+    const contains = [];
+    all.forEach((opt) => {
+      const norm = normalizeAcText(opt);
+      if (!norm) return;
+      if (norm.startsWith(query)) starts.push(opt);
+      else if (norm.includes(query)) contains.push(opt);
+    });
+    return [...starts, ...contains].slice(0, 50);
+  }
+
+  function positionAcList(state) {
+    if (!state.list.classList.contains('open')) return;
+    const rect = state.input.getBoundingClientRect();
+    const vv = window.visualViewport;
+    const viewTop = vv ? vv.offsetTop : 0;
+    const viewBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+    const gap = 4;
+    const spaceBelow = Math.max(0, viewBottom - rect.bottom - gap);
+    const spaceAbove = Math.max(0, rect.top - viewTop - gap);
+    const placeAbove = spaceBelow < 120 && spaceAbove > spaceBelow;
+    const available = placeAbove ? spaceAbove : spaceBelow;
+    state.list.style.left = `${Math.max(4, rect.left)}px`;
+    state.list.style.width = `${Math.max(100, rect.width)}px`;
+    state.list.style.maxHeight = `${Math.max(60, Math.min(220, available))}px`;
+    if (placeAbove) {
+      state.list.style.top = `${rect.top - gap}px`;
+      state.list.style.transform = 'translateY(-100%)';
+    } else {
+      state.list.style.top = `${rect.bottom + gap}px`;
+      state.list.style.transform = 'none';
+    }
+  }
+
+  function repositionOpenAcLists() {
+    Object.keys(acStates).forEach((id) => {
+      const state = acStates[id];
+      if (state.list.classList.contains('open')) positionAcList(state);
+    });
+  }
+
+  function chooseAcItem(state, index) {
+    const value = state.items[index];
+    if (value === undefined) return;
+    state.justSelected = true;
+    state.input.value = value;
+    state.input.dispatchEvent(new Event('input', { bubbles: true }));
+    hideAcList(state);
+  }
+
+  function renderAcList(state) {
+    const items = getFilteredAcItems(state);
+    state.items = items;
+    state.active = -1;
+    if (!items.length) {
+      if (normalizeAcText(state.input.value) && (AUTOCOMPLETE_OPTIONS[state.input.id] || []).length) {
+        state.list.innerHTML = '<div class="ac-empty"></div>';
+        state.list.classList.add('open');
+        positionAcList(state);
+      } else {
+        hideAcList(state);
+      }
+      return;
+    }
+    state.list.innerHTML = items
+      .map((item, i) => `<div class="ac-item" role="option" data-index="${i}">${escapeHtml(item)}</div>`)
+      .join('');
+    state.list.classList.add('open');
+    positionAcList(state);
+    state.list.querySelectorAll('.ac-item').forEach((el) => {
+      const choose = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        chooseAcItem(state, Number(el.dataset.index));
+      };
+      el.addEventListener('pointerdown', choose);
+      el.addEventListener('mousedown', choose);
+      el.addEventListener('touchstart', choose, { passive: false });
+    });
+  }
+
+  function updateActiveAcItem(state) {
+    const els = state.list.querySelectorAll('.ac-item');
+    els.forEach((el, i) => el.classList.toggle('active', i === state.active));
+    if (state.active >= 0 && els[state.active]) els[state.active].scrollIntoView({ block: 'nearest' });
+  }
+
+  function handleAcKeydown(e, state) {
+    if (!state.list.classList.contains('open')) return;
+    const count = state.items.length;
+    if (e.key === 'ArrowDown' && count) {
+      e.preventDefault();
+      state.active = (state.active + 1) % count;
+      updateActiveAcItem(state);
+    } else if (e.key === 'ArrowUp' && count) {
+      e.preventDefault();
+      state.active = (state.active - 1 + count) % count;
+      updateActiveAcItem(state);
+    } else if (e.key === 'Enter' && state.active >= 0 && count) {
+      e.preventDefault();
+      chooseAcItem(state, state.active);
+    } else if (e.key === 'Escape') {
+      hideAcList(state);
+    }
+  }
+
+  function setupAutocomplete(inputId) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    const list = document.createElement('div');
+    list.className = 'ac-list';
+    list.setAttribute('role', 'listbox');
+    document.body.appendChild(list);
+    const state = { input, list, items: [], active: -1, justSelected: false };
+    acStates[inputId] = state;
+
+    input.addEventListener('focus', () => renderAcList(state));
+    input.addEventListener('click', () => renderAcList(state));
+    input.addEventListener('input', () => {
+      if (state.justSelected) {
+        state.justSelected = false;
+        hideAcList(state);
+        return;
+      }
+      renderAcList(state);
+    });
+    input.addEventListener('keydown', (e) => handleAcKeydown(e, state));
+    input.addEventListener('blur', () => setTimeout(() => hideAcList(state), 150));
+  }
+
+  function formatNoPol(value) {
+    const raw = (value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    let letters1 = '';
+    let digits = '';
+    let letters2 = '';
+    let i = 0;
+
+    while (i < raw.length && /[A-Z]/.test(raw[i]) && letters1.length < 2 && digits.length === 0) {
+      letters1 += raw[i++];
+    }
+    while (i < raw.length && /[0-9]/.test(raw[i]) && digits.length < 4) {
+      digits += raw[i++];
+    }
+    while (i < raw.length && /[A-Z]/.test(raw[i]) && letters2.length < 3) {
+      letters2 += raw[i++];
+    }
+
+    let out = letters1;
+    if (digits.length > 0) out += (out ? '-' : '') + digits;
+    if (letters2.length > 0) out += '-' + letters2;
+    if (!digits.length && !letters2.length && raw.length > letters1.length) {
+      // fallback for unusual input order; keep cleaned uppercase
+      return raw.slice(0, 13);
+    }
+    return out;
+  }
+
+  function isValidNoPol(value) {
+    return /^[A-Z]{1,2}-\d{1,4}-[A-Z]{1,3}$/.test((value || '').trim().toUpperCase());
+  }
+
+  function normalizeNoPol(value) {
+    return formatNoPol(value).trim().toUpperCase();
+  }
+
+  function normalizeText(value) {
+    return (value || '').toString().trim().toUpperCase();
+  }
+
+  function formatNoAset(value) {
+    const raw = normalizeText(value);
+    if (/^\d{1,15}$/.test(raw)) return 'ASSET' + raw;
+    return raw;
+  }
+
+  function normalizeNoAset(value) {
+    return formatNoAset(value);
+  }
+
+  function isValidNoAset(value) {
+    return /^ASSET\d{15}$/.test(normalizeNoAset(value));
+  }
+
+  function updateNoAsetOptions() {
+    const selectedOutlet = (document.getElementById('outlet')?.value || '').trim();
+    const items = selectedOutlet
+      ? lookupAsetr2
+          .filter((item) => normalizeText(item.outlet || '') === normalizeText(selectedOutlet))
+          .map((item) => normalizeText(item.no_aset || ''))
+          .filter(Boolean)
+      : [];
+    populateDatalist('list_no_aset', items);
+  }
+
+  function findDuplicateRecord(field, value, records) {
+    const normalized = field === 'no_pol' ? normalizeNoPol(value) : normalizeText(value);
+    if (!normalized) return null;
+    return (records || []).find((r) => {
+      const existing = field === 'no_pol' ? normalizeNoPol(r.no_pol || '') : normalizeText(r[field] || '');
+      return existing && existing === normalized;
+    }) || null;
+  }
+
+  function normalizeMatchText(value) {
+    return (value || '')
+      .toString()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, ' ')
+      .trim();
+  }
+
+  function getParamListByAliases(params, aliases) {
+    const p = params || {};
+    const keys = Object.keys(p);
+    for (const alias of aliases) {
+      const target = normalizeMatchText(alias);
+      const foundKey = keys.find((k) => normalizeMatchText(k) === target);
+      if (foundKey && Array.isArray(p[foundKey])) return p[foundKey];
+    }
+    return [];
+  }
+
+  function classifyMotorType(merkTipe, params) {
+    const value = normalizeMatchText(merkTipe);
+    if (!value) return 'Lainnya';
+
+    // Mapping sesuai sheet parameter: Header (Kolom L)=Cub, (Kolom M)=Sport, (Kolom N)=Trail
+    const typeDefs = [
+      { type: 'Cub', aliases: ['cub', 'kolom l', 'type cub'] },
+      { type: 'Sport', aliases: ['sport', 'kolom m', 'type sport'] },
+      { type: 'Trail', aliases: ['trail', 'kolom n', 'type trail'] },
+    ];
+
+    for (const def of typeDefs) {
+      const list = getParamListByAliases(params, def.aliases)
+        .map(normalizeMatchText)
+        .filter((item) => item && item.length >= 2);
+      // Cocokkan berdasarkan data merk_tipe: sama persis, atau salah satu mengandung yang lain
+      const matched = list.some((item) => value === item || value.includes(item) || item.includes(value));
+      if (matched) return def.type;
+    }
+    return 'Lainnya';
+  }
+
+  function getStatusUsageList(params, rows) {
+    const fromParams = Array.isArray(params?.status_penggunaan) ? params.status_penggunaan.filter(Boolean) : [];
+    const fromData = [...new Set((rows || []).map((r) => (r.status_penggunaan || '').toString().trim()).filter(Boolean))];
+    const merged = [...fromParams];
+    fromData.forEach((s) => {
+      if (!merged.some((m) => m.toString().trim().toLowerCase() === s.toLowerCase())) merged.push(s);
+    });
+    return merged;
+  }
+
+  function escapeHtml(value) {
+    return (value ?? '')
+      .toString()
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function renderRekapSummary(rows, params) {
+    const head = document.getElementById('rekapSummaryHead');
+    const body = document.getElementById('rekapSummaryBody');
+    const filterArea = document.getElementById('rekapFilterArea')?.value || '';
+    const filtered = (rows || []).filter((r) => !filterArea || (r.area || '') === filterArea);
+
+    const baseTypes = ['Cub', 'Sport', 'Trail'];
+    const hasLainnya = filtered.some((r) => classifyMotorType(r.merk_tipe, params) === 'Lainnya');
+    const types = hasLainnya ? [...baseTypes, 'Lainnya'] : baseTypes;
+
+    const statuses = (() => {
+      const fromParams = Array.isArray(params?.status_penggunaan) ? params.status_penggunaan.filter(Boolean) : [];
+      const fromData = (filtered.length ? filtered : (rows || []))
+        .map((r) => (r.status_penggunaan || '').toString().trim())
+        .filter(Boolean);
+      const merged = [...fromParams];
+      fromData.forEach((s) => {
+        if (!merged.some((m) => m.toString().trim().toLowerCase() === s.toLowerCase())) merged.push(s);
+      });
+      return merged;
+    })();
+
+    const normalizeStatus = (value) => {
+      const raw = (value || '').toString().trim() || 'Belum Diisi';
+      return statuses.find((s) => s.toString().trim().toLowerCase() === raw.toLowerCase()) || raw;
+    };
+
+    const areas = [...new Set(filtered.map((r) => ((r.area || '').toString().trim() || '(Tanpa Area)')))]
+      .sort((a, b) => a.localeCompare(b, 'id'));
+
+    const counts = {};
+    areas.forEach((area) => {
+      counts[area] = { __total: 0 };
+      types.forEach((type) => {
+        counts[area][type] = { __total: 0 };
+        statuses.forEach((status) => { counts[area][type][status] = 0; });
+      });
+    });
+
+    filtered.forEach((r) => {
+      const area = ((r.area || '').toString().trim() || '(Tanpa Area)');
+      if (!counts[area]) {
+        areas.push(area);
+        counts[area] = { __total: 0 };
+        types.forEach((type) => {
+          counts[area][type] = { __total: 0 };
+          statuses.forEach((status) => { counts[area][type][status] = 0; });
+        });
+      }
+      const type = classifyMotorType(r.merk_tipe, params);
+      const typeKey = types.includes(type) ? type : (types.includes('Lainnya') ? 'Lainnya' : type);
+      let statusKey = normalizeStatus(r.status_penggunaan);
+      if (!statuses.some((s) => s.toString().trim().toLowerCase() === statusKey.toLowerCase())) {
+        statuses.push(statusKey);
+        areas.forEach((a) => {
+          types.forEach((t) => {
+            if (!counts[a]) return;
+            if (!counts[a][t]) counts[a][t] = { __total: 0 };
+            if (counts[a][t][statusKey] === undefined) counts[a][t][statusKey] = 0;
+          });
+        });
+      }
+      if (!counts[area][typeKey]) {
+        counts[area][typeKey] = { __total: 0 };
+        statuses.forEach((status) => { counts[area][typeKey][status] = 0; });
+      }
+      if (counts[area][typeKey][statusKey] === undefined) counts[area][typeKey][statusKey] = 0;
+      counts[area][typeKey][statusKey] += 1;
+      counts[area][typeKey].__total += 1;
+      counts[area].__total += 1;
+    });
+
+    const uniqueAreas = [...new Set(areas)].sort((a, b) => a.localeCompare(b, 'id'));
+
+    // Hitung total dulu untuk menentukan status_penggunaan mana yang ditampilkan (sembunyikan total 0)
+    const totals = {};
+    types.forEach((type) => {
+      totals[type] = { __total: 0 };
+      statuses.forEach((status) => { totals[type][status] = 0; });
+    });
+    let grandTotal = 0;
+    uniqueAreas.forEach((area) => {
+      types.forEach((type) => {
+        statuses.forEach((status) => {
+          const val = counts[area]?.[type]?.[status] || 0;
+          totals[type][status] += val;
+          totals[type].__total += val;
+        });
+      });
+      grandTotal += (counts[area]?.__total || 0);
+    });
+
+    const visibleStatuses = statuses.filter((status) => types.some((type) => (totals[type][status] || 0) > 0));
+    const statusesToRender = visibleStatuses.length > 0 ? visibleStatuses : [];
+
+    const headerRow1 = [
+      '<th rowspan="2">Area</th>',
+      ...types.map((type) => {
+        const colspan = statusesToRender.length > 0 ? statusesToRender.length : 1;
+        return `<th class="group-head" colspan="${colspan}">${escapeHtml(type)}</th>`;
+      }),
+      '<th class="total-col" rowspan="2">Total</th>'
+    ].join('');
+
+    const headerRow2 = types.map(() => {
+      if (statusesToRender.length === 0) return '<th>Total</th>';
+      return statusesToRender.map((status) => `<th>${escapeHtml(status)}</th>`).join('');
+    }).join('');
+    head.innerHTML = `<tr>${headerRow1}</tr><tr>${headerRow2}</tr>`;
+
+    if (!uniqueAreas.length) {
+      const colspan = 1 + (types.length * (statusesToRender.length || 1)) + 1;
+      body.innerHTML = `<tr><td colspan="${colspan}" style="text-align:center;">Belum ada data untuk filter ini.</td></tr>`;
+      return;
+    }
+
+    body.innerHTML = uniqueAreas.map((area) => {
+      const cells = types.map((type) => {
+        if (statusesToRender.length === 0) {
+          const val = counts[area]?.[type]?.__total || 0;
+          return `<td>${val}</td>`;
+        }
+        return statusesToRender.map((status) => {
+          const val = counts[area]?.[type]?.[status] || 0;
+          return `<td>${val}</td>`;
+        }).join('');
+      }).join('');
+      const rowTotal = counts[area]?.__total || 0;
+      return `<tr><td>${escapeHtml(area)}</td>${cells}<td class="total-col">${rowTotal}</td></tr>`;
+    }).join('') + `<tr class="grand-total"><td>TOTAL</td>${types.map((type) => {
+      if (statusesToRender.length === 0) return `<td>${totals[type].__total || 0}</td>`;
+      return statusesToRender.map((status) => `<td>${totals[type][status] || 0}</td>`).join('');
+    }).join('')}<td class="total-col">${grandTotal}</td></tr>`;
+
+  }
+
+  async function loadInitialData() {
+    showStatus('Memuat data dari Cloud...', 'loading');
+    try {
+      let json;
+      if (BACKEND === 'supabase') {
+        json = await fetchInitialDataSupabase();
+      } else {
+        const res = await fetch(SCRIPT_URL);
+        json = await res.json();
+      }
+      if (json.status !== 'ok') throw new Error('Gagal memuat data');
+
+      lookupR2 = json.lookups?.r2 || [];
+      lookupAsetr2 = json.lookups?.asetr2 || [];
+      lookupOutlet = json.lookups?.outlet || [];
+      savedRecords = json.data || [];
+      const params = json.lookups?.parameter || {};
+      lookupParams = params;
+
+      const uniqueAreas = [...new Set(lookupOutlet.map(o => o.area).filter(Boolean))];
+      populateSelect('area', uniqueAreas, '-- Pilih Area --');
+      populateDatalist('list_lokasi_aktual', lookupOutlet.map(o => o.outlet));
+
+      const selectedRekapArea = document.getElementById('rekapFilterArea')?.value || '';
+      const rekapAreas = [...new Set([
+        ...uniqueAreas,
+        ...savedRecords.map((r) => (r.area || '').toString().trim()).filter(Boolean)
+      ])].sort((a, b) => a.localeCompare(b, 'id'));
+      populateSelect('rekapFilterArea', rekapAreas, 'Semua Area');
+      const rekapFilterEl = document.getElementById('rekapFilterArea');
+      if (rekapFilterEl && rekapAreas.includes(selectedRekapArea)) rekapFilterEl.value = selectedRekapArea;
+
+      populateDatalist('list_nopol', lookupR2.map(item => normalizeNoPol(item.no_pol || '')).filter(Boolean));
+      updateNoAsetOptions();
+
+      populateSelect('status_kepemilikan', params.status_kepemilikan, '-- Pilih Status Kepemilikan --');
+      populateSelect('status_penggunaan', params.status_penggunaan, '-- Pilih Status Penggunaan --');
+      populateSelect('kondisi_fisik', params.kondisi_fisik, '-- Pilih Kondisi Fisik --');
+      populateSelect('status_stnk', params.status_stnk, '-- Pilih Status STNK --');
+      populateSelect('status_bpkb', params.status_bpkb, '-- Pilih Posisi BPKB --');
+      populateSelect('kesesuaian_data_fisik', params['kesesuaian data-fisik'], '-- Pilih Kesesuaian --');
+
+      const merkTipeList = getParamListByAliases(params, ['merk_tipe', 'merk tipe', 'merek_tipe', 'merek tipe', 'merktipe']);
+      const merkTipeFallback = [
+        ...getParamListByAliases(params, ['cub']),
+        ...getParamListByAliases(params, ['sport']),
+        ...getParamListByAliases(params, ['trail'])
+      ];
+      populateDatalist('list_merk_tipe', merkTipeList.length ? merkTipeList : merkTipeFallback);
+
+      renderRekapSummary(savedRecords, lookupParams);
+      statusBar.style.display = 'none';
+    } catch (err) {
+      console.error(err);
+      showStatus('Gagal memuat data dari Cloud.', 'error');
+      const summaryBody = document.getElementById('rekapSummaryBody');
+      if (summaryBody) summaryBody.innerHTML = '<tr><td colspan="5" style="text-align:center;">Gagal memuat ringkasan.</td></tr>';
+    }
+  }
+
+  document.getElementById('area').addEventListener('change', function () {
+    const selectedArea = this.value;
+    const filteredOutlets = lookupOutlet
+      .filter(o => o.area === selectedArea)
+      .map(o => o.outlet);
+    populateSelect('outlet', filteredOutlets, selectedArea ? '-- Pilih Outlet --' : '-- Pilih Area Terlebih Dahulu --');
+    populateDatalist('list_lokasi_aktual', selectedArea ? filteredOutlets : lookupOutlet.map(o => o.outlet));
+    updateNoAsetOptions();
+  });
+
+  document.getElementById('outlet').addEventListener('change', updateNoAsetOptions);
+
+  document.getElementById('rekapFilterArea').addEventListener('change', function () {
+    renderRekapSummary(savedRecords, lookupParams);
+  });
+
+  ['no_mesin', 'no_rangka'].forEach((id) => {
+    document.getElementById(id).addEventListener('input', function () {
+      const upper = (this.value || '').toUpperCase();
+      if (this.value !== upper) this.value = upper;
+    });
+  });
+
+  document.getElementById('no_aset').addEventListener('input', function () {
+    const formatted = formatNoAset(this.value);
+    if (this.value !== formatted) this.value = formatted;
+  });
+
+  document.getElementById('no_pol').addEventListener('input', function () {
+    const formatted = formatNoPol(this.value);
+    if (this.value !== formatted) this.value = formatted;
+
+    const val = normalizeNoPol(formatted);
+    const match = lookupR2.find(item => normalizeNoPol(item.no_pol || '') === val);
+    document.getElementById('merk_tipe').value = match ? (match.merk_tipe || '') : '';
+    document.getElementById('tahun').value = match ? (match.tahun || '') : '';
+    document.getElementById('no_rangka').value = match ? (match.no_rangka || '') : '';
+    document.getElementById('no_mesin').value = match ? (match.no_mesin || '') : '';
+  });
+
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Menyimpan...';
+    showStatus('Mengirim data ke Cloud...', 'loading');
+
+    const noAsetInput = document.getElementById('no_aset');
+    noAsetInput.value = normalizeNoAset(noAsetInput.value);
+    if (!isValidNoAset(noAsetInput.value)) {
+      showStatus('Format No. Aset harus 20 karakter diawali ASSET (contoh: ASSET150311111607057) atau cukup 15 digit angka.', 'error');
+      noAsetInput.focus();
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Simpan';
+      return;
+    }
+
+    const noPolInput = document.getElementById('no_pol');
+    noPolInput.value = normalizeNoPol(noPolInput.value);
+    if (!isValidNoPol(noPolInput.value)) {
+      showStatus('Format No. Polisi tidak valid. Contoh: BL-1234-AB atau BL-1234-ABC.', 'error');
+      noPolInput.focus();
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Simpan';
+      return;
+    }
+
+    const noMesinInput = document.getElementById('no_mesin');
+    const noRangkaInput = document.getElementById('no_rangka');
+    noMesinInput.value = normalizeText(noMesinInput.value);
+    noRangkaInput.value = normalizeText(noRangkaInput.value);
+
+    const dupNoPol = findDuplicateRecord('no_pol', noPolInput.value, savedRecords);
+    const dupNoMesin = findDuplicateRecord('no_mesin', noMesinInput.value, savedRecords);
+    const dupNoRangka = findDuplicateRecord('no_rangka', noRangkaInput.value, savedRecords);
+    const dupRecord = dupNoPol || dupNoMesin || dupNoRangka;
+
+    if (dupRecord) {
+      const dupFields = [
+        dupNoPol ? 'No. Polisi' : null,
+        dupNoMesin ? 'No. Mesin' : null,
+        dupNoRangka ? 'No. Rangka' : null
+      ].filter(Boolean).join(', ');
+      const outletPemakai = dupRecord.outlet || dupRecord.area || '-';
+      const msg = `Data sudah digunakan oleh outlet ${outletPemakai}. No. Polisi: ${dupRecord.no_pol || '-'}, No. Mesin: ${dupRecord.no_mesin || '-'}, No. Rangka: ${dupRecord.no_rangka || '-'}.`;
+      showStatus(msg, 'error');
+      try { tg?.showAlert?.(msg); } catch (_) {}
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Simpan';
+      return;
+    }
+
+    const payload = {
+      area: document.getElementById('area').value,
+      outlet: document.getElementById('outlet').value,
+      no_aset: noAsetInput.value,
+      no_pol: noPolInput.value,
+      merk_tipe: document.getElementById('merk_tipe').value.trim(),
+      tahun: document.getElementById('tahun').value.trim(),
+      no_rangka: document.getElementById('no_rangka').value.trim(),
+      no_mesin: document.getElementById('no_mesin').value.trim(),
+      lokasi_aktual: document.getElementById('lokasi_aktual').value.trim(),
+      pic_user: document.getElementById('pic_user').value.trim(),
+      jab_user: document.getElementById('jab_user').value.trim(),
+      status_kepemilikan: document.getElementById('status_kepemilikan').value,
+      status_penggunaan: document.getElementById('status_penggunaan').value,
+      kondisi_fisik: document.getElementById('kondisi_fisik').value,
+      frekuensi_utilisasi: document.getElementById('frekuensi_utilisasi').value.trim(),
+      status_stnk: document.getElementById('status_stnk').value,
+      tgl_jt_pajak: document.getElementById('tgl_jt_pajak').value,
+      status_bpkb: document.getElementById('status_bpkb').value,
+      kesesuaian_data_fisik: document.getElementById('kesesuaian_data_fisik').value
+    };
+
+    try {
+      const result = await saveRecord(payload);
+      const isSaved = result?.status === 'saved' || result?.status === 'ok' || result?.status === 'success';
+
+      if (isSaved) {
+        const noUrut = result.no ?? result.row ?? result.id ?? '-';
+        const msg = `Data berhasil disimpan!`;
+
+        form.reset();
+        populateSelect('outlet', [], '-- Pilih Area Terlebih Dahulu --');
+        await loadInitialData();
+        showStatus(msg, 'success');
+
+        try { tg?.HapticFeedback?.notificationOccurred?.('success'); } catch (_) {}
+        try { tg?.showAlert?.(msg); } catch (_) {}
+      } else {
+        throw new Error(result?.message || `Respons server tidak dikenali: ${JSON.stringify(result)}`);
+      }
+    } catch (err) {
+      console.error(err);
+      const detail = err?.message ? ` (${err.message})` : '';
+      showStatus(`Gagal menyimpan data.${detail}`, 'error');
+      try { tg?.HapticFeedback?.notificationOccurred?.('error'); } catch (_) {}
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Simpan';
+    }
+  });
+
+  ['no_pol', 'merk_tipe', 'lokasi_aktual', 'no_aset'].forEach(setupAutocomplete);
+  window.addEventListener('resize', repositionOpenAcLists);
+  window.addEventListener('scroll', repositionOpenAcLists, true);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', repositionOpenAcLists);
+    window.visualViewport.addEventListener('scroll', repositionOpenAcLists);
+  }
+  loadInitialData();
+</script>
+
+</body>
+</html>

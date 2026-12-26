@@ -1,0 +1,114 @@
+{
+  "$schema": "https://aka.ms/codetour-schema",
+  "title": "Alur Data R2: Form HTML → Apps Script → Google Sheet",
+  "description": "Tur onboarding untuk mengikuti satu data kendaraan roda dua dari form di index.html, melewati Google Apps Script (Code.gs), sampai baris di sheet Data dan rekap di frontend.",
+  "isPrimary": true,
+  "steps": [
+    {
+      "file": "AGENTS.md",
+      "line": 1,
+      "title": "Peta proyek dalam tiga file",
+      "description": "Repo ini berisi `index.html` (UI + logika), `Code.gs` (salinan referensi Apps Script), dan `AGENTS.md` (kontrak). Deployment live tetap di Google Apps Script; mengubah `Code.gs` di sini tidak mengubah backend sampai disalin dan di-deploy ulang. Kontrak CORS, key payload, dan normalisasi di dokumen ini wajib diikuti kedua sisi."
+    },
+    {
+      "file": "index.html",
+      "line": 113,
+      "title": "Form sumber payload",
+      "description": "`#r2Form` berisi tiga bagian field: identitas aset & lokasi, kepemilikan/utilisasi/kondisi, lalu legalitas. ID tiap input/select (`area`, `outlet`, `no_aset`, sampai `kesesuaian_data_fisik`) menjadi key payload saat submit; menambah field berarti menambah ID di sini, key payload, dan indeks kolom di `Code.gs`. Atribut `required`, `maxlength`, `pattern` hanya validasi awal—validasi format tetap di handler submit."
+    },
+    {
+      "file": "index.html",
+      "line": 755,
+      "title": "Memuat data dari Cloud",
+      "description": "`loadInitialData()` adalah satu-satunya pintu GET ke `SCRIPT_URL` (baris 277). Ia mengharapkan `{ status: 'ok', lookups: { r2, asetr2, outlet, parameter }, data }`; jika `status` bukan `ok`, halaman menampilkan error. Dipanggil saat halaman dibuka (baris 964) dan dipanggil ulang setelah simpan berhasil."
+    },
+    {
+      "file": "index.html",
+      "line": 762,
+      "title": "Hidrasi lookup",
+      "description": "Empat lookup dipisah: `r2` untuk autofill nomor polisi, `asetr2` untuk autocomplete no aset, `outlet` untuk cascade area→outlet dan datalist lokasi, dan `parameter` untuk opsi dropdown. Backend mengirim semua header sheet dalam huruf kecil; karena itu key seperti `kesesuaian data-fisik` dan `nama aset` peka terhadap spasi/tanda hubung meski beberapa lookup memakai alias toleran (`getParamListByAliases`, baris 567)."
+    },
+    {
+      "file": "index.html",
+      "line": 810,
+      "title": "Cascade area ke outlet",
+      "description": "Memilih area memfilter `lookupOutlet` berdasarkan `o.area`, mengisi ulang select `outlet`, memperbarui datalist `lokasi_aktual`, lalu memanggil `updateNoAsetOptions()` (baris 539) yang memfilter `lookupAsetr2` per outlet sehingga saran `no_aset` kosong sebelum outlet dipilih. Menambah area/outlet baru cukup di sheet `outlet`."
+    },
+    {
+      "file": "index.html",
+      "line": 838,
+      "title": "Autofill dari nomor polisi",
+      "description": "Setiap ketikan di `no_pol` diformat `formatNoPol` (`BL-1234-AB`) lalu dicari di `lookupR2`. Cocok: `merk_tipe`, `tahun`, `no_rangka`, `no_mesin` diisi otomatis. Tidak cocok: keempatnya dikosongkan — perilaku yang disengaja. Handler serupa untuk `no_aset` ada di baris 833 (`ASSET` + 15 digit) dan kapitalisasi `no_mesin`/`no_rangka` di baris 826."
+    },
+    {
+      "file": "index.html",
+      "line": 850,
+      "title": "Gerbang validasi dan duplikat di klien",
+      "description": "Handler submit memvalidasi format `no_aset` (`^ASSET\\d{15}$`) dan `no_pol` (`^[A-Z]{1,2}-\\d{1,4}-[A-Z]{1,3}$`), menormalkan `no_mesin`/`no_rangka` ke huruf besar, lalu mengecek duplikat terhadap `savedRecords` lewat `findDuplicateRecord` (baris 550). Duplikat menampilkan outlet/area pemilik dan menghentikan submit sebelum request dikirim."
+    },
+    {
+      "file": "index.html",
+      "line": 901,
+      "title": "Payload snake_case dan POST tanpa preflight",
+      "description": "Objek `payload` (baris 901-921) memuat 19 key snake_case sesuai kontrak. `POST` di baris 924 sengaja memakai `Content-Type: text/plain;charset=utf-8` agar tidak memicu preflight CORS; jangan diganti ke `application/json`. Respons dianggap sukses hanya jika `status` bernilai `saved`, `ok`, atau `success`; nomor urut diambil dari `no ?? row ?? id`, dan status lain (termasuk `duplicate` dari backend) dilempar sebagai error berisi `message`."
+    },
+    {
+      "file": "index.html",
+      "line": 620,
+      "title": "Rekap dihitung di klien",
+      "description": "`renderRekapSummary` mengagregasi `savedRecords` per `area` × jenis motor × `status_penggunaan`; tidak ada endpoint rekap terpisah. Jenis motor diklasifikasikan dari daftar `parameter` (`Cub`/`Sport`/`Trail` lewat alias `cub`/`sport`/`trail` atau `kolom l`/`kolom m`/`kolom n`, baris 578); `Lainnya` hanya muncul bila ada data tak cocok. Kolom status yang totalnya nol disembunyikan."
+    },
+    {
+      "file": "Code.gs",
+      "line": 1,
+      "title": "Lima nama sheet yang diikat kode",
+      "description": "Backend memanggil sheet dengan nama persis: `Data` (data kendaraan), `R2` (lookup autofill), `asetr2` (master aset), `outlet` (master area/outlet), dan `parameter` (daftar opsi). `getSheetByName` peka huruf besar/kecil; jika sheet lookup tidak ada, helper mengembalikan `[]`/`{}` alih-alih error, sehingga gejalanya bisa berupa dropdown kosong tanpa pesan gagal."
+    },
+    {
+      "file": "Code.gs",
+      "line": 7,
+      "title": "doGet: merakit data + lookups",
+      "description": "`doGet` mengembalikan `{ status: 'ok', data, lookups }`; error ditangkap dan dikembalikan sebagai `{ status: 'error', message }`. `data` dari `readDataSheet` (baris 148), sedangkan `r2`, `asetr2`, dan `outlet` memakai `readSheetAsObjects` (baris 177) dan `parameter` memakai `readParameterColumns` (baris 189). Perhatikan `readDataSheet` membaca `Data` berdasarkan indeks kolom, bukan nama header."
+    },
+    {
+      "file": "Code.gs",
+      "line": 25,
+      "title": "doPost: kunci, parse, normalisasi",
+      "description": "`doPost` mengambil script lock (catatan: nilai balik `tryLock(10000)` tidak diperiksa, sehingga jika lock gagal request tetap lanjut), mem-parse `e.postData.contents` sebagai JSON, lalu menormalkan `no_pol`/`no_mesin`/`no_rangka` dengan fungsi yang sama seperti frontend. Setelah itu ia memanggil `findDuplicateData` dan membalas `status: 'duplicate'` bila bentrok—status ini oleh frontend dianggap gagal simpan biasa."
+    },
+    {
+      "file": "Code.gs",
+      "line": 56,
+      "title": "appendRow: struktur 21 kolom A–U",
+      "description": "Satu kendaraan = satu baris baru di bagian bawah `Data` dengan urutan tetap: A `tanggal_update` (waktu Asia/Jakarta `yyyy-MM-dd HH:mm:ss`), B `no` (= `lastRow` sebelum append, jadi baris berheader menghasilkan 1), C `area`, D `outlet`, E `no_aset`, F `no_pol`, G `merk_tipe`, H `tahun`, I `no_rangka`, J `no_mesin`, K `lokasi_aktual`, L `pic_user`, M `jab_user`, N `status_kepemilikan`, O `status_penggunaan`, P `kondisi_fisik`, Q `status_stnk`, R `tgl_jt_pajak`, S `status_bpkb`, T `kesesuaian_data_fisik`, U `frekuensi_utilisasi`. Field baru harus ditambahkan di akhir agar data lama tetap terbaca; header baris 1 hanya dilewati, tidak dipakai untuk pemetaan."
+    },
+    {
+      "file": "Code.gs",
+      "line": 88,
+      "title": "findDuplicateData: kolom F, J, I, D",
+      "description": "Backend memindai seluruh baris `Data` mulai baris 2 dan membandingkan `no_pol` (kolom F, indeks 5, dibandingkan tanpa tanda hubung), `no_mesin` (J, indeks 9), dan `no_rangka` (I, indeks 8) dengan logika OR. Jika ada yang sama, ia mengembalikan `outlet` (D, indeks 3) dan ketiga nomor tersebut untuk pesan. Karena `appendRow` dan fungsi ini bergantung pada indeks kolom, menggeser urutan kolom A–U akan merusak cek duplikat dan `readDataSheet`."
+    },
+    {
+      "file": "Code.gs",
+      "line": 148,
+      "title": "readDataSheet: Data → objek frontend",
+      "description": "`readDataSheet` memetakan ulang kolom A–U menjadi objek snake_case yang dipakai frontend: `savedRecords` untuk cek duplikat klien, dropdown/autofill, dan `renderRekapSummary` (`area`, `merk_tipe`, `status_penggunaan`). Nilai `no_pol` dinormalkan ulang dengan format tanda hubung, `no_rangka`/`no_mesin` di-uppercase, dan `frekuensi_utilisasi` memakai fallback `''`. Sheet kosong atau hanya berisi header mengembalikan `[]`."
+    },
+    {
+      "file": "Code.gs",
+      "line": 177,
+      "title": "readSheetAsObjects: lookup berbasis header",
+      "description": "Untuk `R2`, `asetr2`, dan `outlet`, baris 1 dianggap header lalu di-trim dan di-lowercase menjadi key objek memakai `getDisplayValues` (string tampilan sheet, bukan nilai mentah). Artinya header harus cocok setelah lowercase: `R2` minimal `no_pol`, `merk_tipe`, `tahun`, `no_rangka`, `no_mesin`; `asetr2` minimal `no_aset`, `outlet`, `area` (plus `nama aset`); `outlet` minimal `area`, `outlet`. Nilai baris kosong ikut menjadi string kosong."
+    },
+    {
+      "file": "Code.gs",
+      "line": 189,
+      "title": "readParameterColumns: sheet parameter berbentuk kolom",
+      "description": "Sheet `parameter` bukan pasangan key-value vertikal, melainkan satu kolom per jenis parameter: baris 1 = nama kolom (di-lowercase), baris 2 ke bawah = daftar nilai sah, dengan nilai kosong dan teks `date` (case-insensitive) dibuang. Karena frontend mengakses key secara langsung (baris 785-790), header sheet harus persis `status_kepemilikan`, `status_penggunaan`, `kondisi_fisik`, `status_stnk`, `status_bpkb`, dan `kesesuaian data-fisik` (spasi + tanda hubung, bukan garis bawah). Daftar jenis motor dicari lewat alias `cub`, `sport`, `trail` atau `kolom l/m/n`, dan daftar `merk_tipe` lewat alias `merk_tipe`/`merek tipe` dengan fallback gabungan Cub+Sport+Trail."
+    },
+    {
+      "title": "Satu siklus data, ujung ke ujung",
+      "description": "Ringkasan: user mengisi `#r2Form` → autofill dari `lookups.r2` → submit memvalidasi dan membentuk 19 key snake_case → `POST` `text/plain` ke `SCRIPT_URL` → `doPost` mengunci, menormalkan, cek duplikat di kolom F/J/I `Data`, lalu `appendRow` 21 kolom A–U → respons `{ status: 'saved', no }` → frontend reset form dan `GET` ulang → `doGet` mengembalikan `Data` + `R2` + `asetr2` + `outlet` + `parameter` → `savedRecords` dipakai untuk cek duplikat klien dan `renderRekapSummary`. Jika mengubah field, samakan di empat tempat: input form (ID), payload, posisi kolom `appendRow`/`readDataSheet`, dan header sheet lookup/parameter."
+    }
+  ]
+}
