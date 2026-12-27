@@ -275,13 +275,8 @@
 
 <script src="vendor/supabase.min.js"></script>
 <script>
-  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxZbh_c7a9p0VzPAz26OIZxb8vOSJ1Ba2OYp_ia8lL_vSb_jeNsze8WcDoTDJAOiVfhRQ/exec';
   const SUPABASE_URL = 'https://pxajgyhdjfsajpvpeuxv.supabase.co';
   const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_0oOoT9SHdP7iOAVWQdT4NQ_g_euHdE2';
-  const DEFAULT_BACKEND = 'supabase';
-  const BACKEND = ((new URLSearchParams(window.location.search).get('backend') || DEFAULT_BACKEND).toLowerCase() === 'gas')
-    ? 'gas'
-    : 'supabase';
   const PARAMETER_LIST_DEFAULTS = [
     'lokasi_aktual', 'pic_user', 'jab_user', 'status_kepemilikan', 'status_penggunaan',
     'kondisi_fisik', 'status_stnk', 'status_bpkb', 'kesesuaian data-fisik', 'merk_tipe',
@@ -473,16 +468,6 @@
         : (detail || 'Terjadi kesalahan saat menyimpan data.');
       return { status: 'error', message };
     }
-  }
-
-  async function saveRecord(payload) {
-    if (BACKEND === 'supabase') return saveRecordSupabase(payload);
-    const res = await fetch(SCRIPT_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(payload)
-    });
-    return await res.json();
   }
 
   // Inisialisasi Telegram WebApp
@@ -965,13 +950,7 @@
   async function loadInitialData() {
     showStatus('Memuat data dari Cloud...', 'loading');
     try {
-      let json;
-      if (BACKEND === 'supabase') {
-        json = await fetchInitialDataSupabase();
-      } else {
-        const res = await fetch(SCRIPT_URL);
-        json = await res.json();
-      }
+      const json = await fetchInitialDataSupabase();
       if (json.status !== 'ok') throw new Error('Gagal memuat data');
 
       lookupR2 = json.lookups?.r2 || [];
@@ -1136,7 +1115,7 @@
     };
 
     try {
-      const result = await saveRecord(payload);
+      const result = await saveRecordSupabase(payload);
       const isSaved = result?.status === 'saved' || result?.status === 'ok' || result?.status === 'success';
 
       if (isSaved) {
